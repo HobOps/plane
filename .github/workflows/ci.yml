@@ -23,8 +23,15 @@ concurrency:
 jobs:
   api:
     name: api
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # HobOps' isolated pool for public repositories (ADR 0031 in
+    # hobops-infrastructure): no sudo, rootless Docker, nothing survives the
+    # job. The job runs in a container so that it can install libpq's headers.
+    runs-on: [self-hosted, public]
+    container:
+      # The patch release of upstream's image (python:3.12.12-alpine), on
+      # Debian so that psycopg-c builds against the distro's libpq.
+      image: python:3.12.12-bookworm
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:15.7-alpine
@@ -32,25 +39,22 @@ jobs:
           POSTGRES_USER: plane
           POSTGRES_PASSWORD: plane
           POSTGRES_DB: plane
-        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U plane"
           --health-interval 5s --health-timeout 5s --health-retries 30
       valkey:
         image: valkey/valkey:7.2.11-alpine
-        ports: ["6379:6379"]
         options: >-
           --health-cmd "valkey-cli ping"
           --health-interval 5s --health-timeout 5s --health-retries 30
       rabbitmq:
         image: rabbitmq:3.13-alpine
-        ports: ["5672:5672"]
         options: >-
           --health-cmd "rabbitmq-diagnostics -q ping"
           --health-interval 10s --health-timeout 10s --health-retries 30
     env:
-      DATABASE_URL: postgresql://plane:plane@localhost:5432/plane
-      REDIS_URL: redis://localhost:6379/
+      DATABASE_URL: postgresql://plane:plane@postgres:5432/plane
+      REDIS_URL: redis://valkey:6379/
       SECRET_KEY: ci-only-not-a-secret
       DJANGO_SETTINGS_MODULE: plane.settings.test
       WEB_URL: http://localhost
@@ -73,18 +77,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          # The patch release of upstream's image (python:3.12.12-alpine).
-          python-version: "3.12.12"
-
       - name: Install dependencies
         working-directory: apps/api
         run: |
           # psycopg-c builds from source and needs libpq's headers.
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libpq-dev
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends libpq-dev
           # Upstream manages the backend with uv since v1.5.0 (pyproject.toml and
           # uv.lock, no requirements files). uv comes from PyPI, at the version
           # pyproject.toml requires: the astral-sh/setup-uv action is not among
@@ -121,7 +119,7 @@ jobs:
 
   web:
     name: web
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, public]
     timeout-minutes: 45
     env:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"

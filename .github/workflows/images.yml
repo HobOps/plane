@@ -23,7 +23,7 @@ concurrency:
 jobs:
   tag:
     name: tag
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, public]
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
@@ -41,7 +41,7 @@ jobs:
   build:
     name: ${{ matrix.image }}
     needs: tag
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, public]
     timeout-minutes: 60
     permissions:
       contents: read
