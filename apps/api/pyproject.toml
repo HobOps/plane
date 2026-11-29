@@ -73,6 +73,11 @@ dependencies = [
     "opentelemetry-api==1.45.2",
     "opentelemetry-sdk==1.45.2",
     "opentelemetry-instrumentation-django==0.66b2",
+    # Fork (see FORK.md): traces of database queries and Celery tasks (plane/ext/otel.py)
+    # Without it the Django instrumentation silently skips ASGI requests (uvicorn workers).
+    "opentelemetry-instrumentation-asgi==0.66b2",
+    "opentelemetry-instrumentation-psycopg==0.66b2",
+    "opentelemetry-instrumentation-celery==0.66b2",
     "opentelemetry-exporter-otlp==1.45.2",
     "opentelemetry-exporter-otlp-proto-grpc==1.45.2",
     # OpenAPI Specification

@@ -132,6 +132,7 @@ git grep -n "Fork (see FORK.md)"
 | `apps/api/plane/urls.py` | Mounts the fork's routes: the session API (`plane.ext.urls`) under `api/` and the public worklog API (`plane.ext.api.urls`) under `api/v1/`. | #2, #6 |
 | `apps/api/plane/bgtasks/issue_activities_task.py` | Worklog activity: handlers for created, updated and deleted entries, and their keys in the activity mapper. | #2 |
 | `apps/api/plane/app/views/issue/activity.py` | Hides worklog activity from project guests in the issue history. | #2 |
+| `apps/api/pyproject.toml`, `apps/api/uv.lock` | Add `opentelemetry-instrumentation-asgi`, `-psycopg` and `-celery` (same release as upstream's `-django`) for the fork's traces and metrics, `plane/ext/otel.py`. After a merge conflict, keep upstream's versions and run `uv lock` again. | #14 |
 | `apps/api/migrations_lockfile.txt` | Lists the fork's app, `ext`, with its latest migration. `makemigrations` writes the file and upstream's check compares it with the migration graph. | #11 |
 | `apps/web/tsconfig.json` | The `@/plane-web/*` alias for the fork's frontend files in `apps/web/ce/`. | #2 |
 | `apps/web/components/issues/issue-detail/issue-activity/root.tsx` | The "Log time" button next to the activity tabs, who can see worklogs and log time, and worklog entries in the "Activity" tab. | #2, #11 |
@@ -216,6 +217,29 @@ non-members get a 403, and only the author or an admin changes or deletes an ent
 
 One difference from Cloud is deliberate: an entry cannot exceed 1,440 minutes, while Cloud accepts
 longer ones. No Cloud entry is longer than 844 minutes.
+
+## Traces and metrics (OpenTelemetry)
+
+`plane/ext/otel.py`, called from `ExtConfig.ready()`. Off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set;
+the rest are the standard OpenTelemetry variables. With it on:
+
+- The API (gunicorn with uvicorn workers) exports a span and the `http.server.duration` histogram per
+  request, with the Django route as `http.route`, plus a span per database query.
+- The Celery workers export a span per task, set up in each child of the prefork pool
+  (`worker_process_init`): exporter threads do not survive a fork.
+- `service.name` is `OTEL_SERVICE_NAME` (default `plane`) plus the role: `plane-api`, `plane-worker`.
+  Beat, migrations and `manage.py` export nothing.
+
+HobOps sets, in the API's environment Secret:
+
+```
+OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy.alloy.svc.cluster.local:4318
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_PYTHON_DJANGO_EXCLUDED_URLS=^https?://[^/]+/$
+```
+
+The excluded URL is the readiness probe (`GET /` every 10 seconds). This is separate from upstream's
+instance telemetry (`OTLP_ENDPOINT`, to telemetry.plane.so), which builds its own providers.
 
 ## Source code offer
 
