@@ -44,6 +44,11 @@ from .views import (
     GiteaOauthInitiateEndpoint,
     GiteaCallbackSpaceEndpoint,
     GiteaOauthInitiateSpaceEndpoint,
+    # Fork (see FORK.md): OpenID Connect login
+    OIDCCallbackEndpoint,
+    OIDCOauthInitiateEndpoint,
+    OIDCCallbackSpaceEndpoint,
+    OIDCOauthInitiateSpaceEndpoint,
 )
 
 urlpatterns = [
@@ -150,4 +155,9 @@ urlpatterns = [
         GiteaCallbackSpaceEndpoint.as_view(),
         name="space-gitea-callback",
     ),
+    # Fork (see FORK.md): OpenID Connect login
+    path("oidc/", OIDCOauthInitiateEndpoint.as_view(), name="oidc-initiate"),
+    path("oidc/callback/", OIDCCallbackEndpoint.as_view(), name="oidc-callback"),
+    path("spaces/oidc/", OIDCOauthInitiateSpaceEndpoint.as_view(), name="space-oidc-initiate"),
+    path("spaces/oidc/callback/", OIDCCallbackSpaceEndpoint.as_view(), name="space-oidc-callback"),
 ]
