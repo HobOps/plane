@@ -228,6 +228,15 @@ const errorCodeMessages: {
     title: `GitLab OAuth provider error`,
     message: () => `GitLab OAuth provider error. Please try again.`,
   },
+  // Fork (see FORK.md): OpenID Connect login
+  [EAuthErrorCodes.OIDC_NOT_CONFIGURED]: {
+    title: `SSO not configured`,
+    message: () => `Single sign-on is not configured. Please contact your administrator.`,
+  },
+  [EAuthErrorCodes.OIDC_OAUTH_PROVIDER_ERROR]: {
+    title: `SSO error`,
+    message: () => `Single sign-on failed. Please try again.`,
+  },
   // Reset Password
   [EAuthErrorCodes.INVALID_PASSWORD_TOKEN]: {
     title: `Invalid password token`,
@@ -340,6 +349,9 @@ export const authErrorHandler = (errorCode: EAuthErrorCodes, email?: string): TA
     EAuthErrorCodes.GOOGLE_OAUTH_PROVIDER_ERROR,
     EAuthErrorCodes.GITHUB_OAUTH_PROVIDER_ERROR,
     EAuthErrorCodes.GITLAB_OAUTH_PROVIDER_ERROR,
+    // Fork (see FORK.md): OpenID Connect login
+    EAuthErrorCodes.OIDC_NOT_CONFIGURED,
+    EAuthErrorCodes.OIDC_OAUTH_PROVIDER_ERROR,
     EAuthErrorCodes.INVALID_PASSWORD_TOKEN,
     EAuthErrorCodes.EXPIRED_PASSWORD_TOKEN,
     EAuthErrorCodes.INCORRECT_OLD_PASSWORD,

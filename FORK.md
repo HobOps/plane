@@ -149,11 +149,23 @@ git grep -n "Fork (see FORK.md)"
 | `packages/constants/src/settings/project.ts` | That tab, under Features in the project settings. | #7 |
 | `apps/web/components/settings/project/sidebar/item-icon.tsx` | The icon of that tab. | #7 |
 | `apps/web/app/routes/core.ts` | The route of that tab's page. | #7 |
+| `apps/api/plane/authentication/adapter/error.py` | Error codes 5126 `OIDC_NOT_CONFIGURED` and 5127 `OIDC_OAUTH_PROVIDER_ERROR` for the [OpenID Connect login](#openid-connect-login). | #15 |
+| `apps/api/plane/authentication/adapter/base.py` | `ENABLE_OIDC_SYNC`, the profile sync switch of the OpenID Connect provider. | #15 |
+| `apps/api/plane/authentication/urls.py`, `apps/api/plane/authentication/views/__init__.py` | The OpenID Connect routes: `/auth/oidc/`, its callback, and the same under `spaces/`. | #15 |
+| `apps/api/plane/license/api/views/instance.py` | `is_oidc_enabled` and `oidc_provider_name` in the public instance config, for the login button. | #15 |
+| `apps/api/plane/utils/instance_config_variables/core.py` | The `OIDC_*` instance settings, seeded from the environment. | #15 |
+| `packages/types/src/instance/auth.ts`, `packages/types/src/instance/base.ts` | The `oidc` authentication mode, its settings keys and the instance config fields. | #15 |
+| `packages/constants/src/auth/core.ts`, `packages/constants/src/auth/index.ts`, `packages/utils/src/auth.ts` | The `oidc` login medium label and the messages of error codes 5126 and 5127. | #15 |
+| `apps/web/hooks/oauth/core.tsx`, `apps/space/hooks/oauth/core.tsx` | The "Continue with <provider name>" button. | #15 |
+| `apps/web/helpers/authentication.helper.tsx`, `apps/space/helpers/authentication.helper.tsx` | The messages of error codes 5126 and 5127. | #15 |
+| `apps/admin/hooks/oauth/core.tsx`, `apps/admin/app/routes.ts`, `apps/admin/components/common/header/core.ts` | OpenID Connect in the admin's authentication list, its settings page route and breadcrumb. | #15 |
 | `.github/workflows/` | Removed: all of upstream's workflows. In v1.5.0 they are `build-branch`, `check-version`, `codeql`, `copyright-check`, `feature-deployment`, `i18n-sync-check`, `migration-check`, `pull-request-build-lint-api`, `pull-request-build-lint-web-apps` and `react-doctor`. The fork's own `ci.yml` and `images.yml` are not upstream files. See [GitHub Actions](#github-actions). | #3, #11 |
 
 Files that the fork adds are not upstream files and are not listed: this file, the
 `apps/api/plane/ext/` app, the fork's own frontend files (`apps/web/ce/`, the time tracking settings
-page in `features/time-tracking/` and the `worklog.json` i18n files) and tests.
+page in `features/time-tracking/` and the `worklog.json` i18n files), the OpenID Connect provider and
+views (`oidc.py` under `apps/api/plane/authentication/`) and its admin page (`authentication/oidc/`,
+`oidc-config.tsx`), and tests.
 
 ## Code ported from Hangar
 
@@ -240,6 +252,39 @@ OTEL_PYTHON_DJANGO_EXCLUDED_URLS=^https?://[^/]+/$
 
 The excluded URL is the readiness probe (`GET /` every 10 seconds). This is separate from upstream's
 instance telemetry (`OTLP_ENDPOINT`, to telemetry.plane.so), which builds its own providers.
+
+## OpenID Connect login
+
+A generic OpenID Connect provider next to upstream's Google, GitHub, GitLab and Gitea, for one identity
+provider per instance (HobOps and DAE use Authentik). It follows the Gitea provider's shape:
+`provider/oauth/oidc.py`, `views/app/oidc.py`, `views/space/oidc.py`.
+
+- Endpoints come from `<issuer>/.well-known/openid-configuration`, cached for an hour; the document must
+  name the same issuer.
+- Authorization code flow with PKCE (S256), a confidential client and upstream's one-time `state`. The
+  user comes from the userinfo endpoint, called with the access token obtained over TLS from the token
+  endpoint, so the id_token signature is not needed (OpenID Connect Core 3.1.3.7).
+- The account is keyed on `sub`. The email must come with `email_verified: true` unless
+  `OIDC_REQUIRE_VERIFIED_EMAIL` is `0`. Only switch that off for a provider whose emails you trust: the
+  login takes over the Plane account with the same email.
+- One redirect URI for the app and the space app, `https://<host>/auth/oidc/callback/`. As with
+  upstream's providers, the callback returns to the app or the space by the host kept in the session.
+
+Settings, in the admin (Authentication, OpenID Connect) or in the environment, which seeds them on the
+first start:
+
+| Setting | Default | |
+| --- | --- | --- |
+| `IS_OIDC_ENABLED` | `0` | The switch. |
+| `OIDC_PROVIDER_NAME` | `SSO` | The button reads "Continue with <name>". |
+| `OIDC_ISSUER` | | In Authentik, `https://<authentik>/application/o/<application slug>/`. |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | | The provider's confidential client. The secret is stored encrypted. |
+| `OIDC_SCOPES` | `openid email profile` | `openid` is added if missing. |
+| `ENABLE_OIDC_SYNC` | `0` | Update name and avatar from the provider on every login. |
+| `OIDC_REQUIRE_VERIFIED_EMAIL` | `1` | Environment or database only, not in the admin page. |
+
+To leave SSO as the only way in, switch off "Passwords" and "Unique codes" in the same admin page.
+Sign-up follows upstream's `ENABLE_SIGNUP` and workspace invitations.
 
 ## Source code offer
 
