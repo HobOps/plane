@@ -15,6 +15,8 @@ import GithubLightLogo from "@/app/assets/logos/github-black.png?url";
 import GithubDarkLogo from "@/app/assets/logos/github-dark.svg?url";
 import gitlabLogo from "@/app/assets/logos/gitlab-logo.svg?url";
 import googleLogo from "@/app/assets/logos/google-logo.svg?url";
+// Fork (see FORK.md): OpenID Connect login
+import { LockOutline } from "@makeplane/propel/icons";
 // hooks
 import { useInstance } from "@/hooks/store/use-instance";
 
@@ -35,7 +37,9 @@ export const useCoreOAuthConfig = (oauthActionText: string): TOAuthConfigs => {
       (config?.is_google_enabled ||
         config?.is_github_enabled ||
         config?.is_gitlab_enabled ||
-        config?.is_gitea_enabled)) ||
+        config?.is_gitea_enabled ||
+        // Fork (see FORK.md): OpenID Connect login
+        config?.is_oidc_enabled)) ||
     false;
   const oAuthOptions: TOAuthOption[] = [
     {
@@ -80,6 +84,16 @@ export const useCoreOAuthConfig = (oauthActionText: string): TOAuthConfigs => {
         window.location.assign(`${API_BASE_URL}/auth/gitea/${nextPathQuery}`);
       },
       enabled: config?.is_gitea_enabled,
+    },
+    // Fork (see FORK.md): OpenID Connect login
+    {
+      id: "oidc",
+      text: `${oauthActionText} with ${config?.oidc_provider_name || "SSO"}`,
+      icon: <LockOutline className="size-[18px]" aria-hidden="true" />,
+      onClick: () => {
+        window.location.assign(`${API_BASE_URL}/auth/oidc/${nextPathQuery}`);
+      },
+      enabled: config?.is_oidc_enabled,
     },
   ];
 

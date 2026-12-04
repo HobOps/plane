@@ -4,7 +4,8 @@
  * See the LICENSE file for details.
  */
 
-import { KeyOutline, MailOutline } from "@makeplane/propel/icons";
+// Fork (see FORK.md): OpenID Connect login (LockOutline)
+import { KeyOutline, LockOutline, MailOutline } from "@makeplane/propel/icons";
 // types
 import type {
   TCoreInstanceAuthenticationModeKeys,
@@ -23,6 +24,8 @@ import { GiteaConfiguration } from "@/components/authentication/gitea-config";
 import { GithubConfiguration } from "@/components/authentication/github-config";
 import { GitlabConfiguration } from "@/components/authentication/gitlab-config";
 import { GoogleConfiguration } from "@/components/authentication/google-config";
+// Fork (see FORK.md): OpenID Connect login
+import { OIDCConfiguration } from "@/components/authentication/oidc-config";
 import { PasswordLoginConfiguration } from "@/components/authentication/password-config-switch";
 
 // Authentication methods
@@ -88,5 +91,14 @@ export const getCoreAuthenticationModesMap: (
     icon: <img src={giteaLogo} height={20} width={20} alt="Gitea Logo" />,
     config: <GiteaConfiguration disabled={disabled} updateConfig={updateConfig} />,
     enabledConfigKey: "IS_GITEA_ENABLED",
+  },
+  // Fork (see FORK.md): OpenID Connect login
+  oidc: {
+    key: "oidc",
+    name: "OpenID Connect",
+    description: "Allow members to log in or sign up to Plane with your identity provider (Authentik, Keycloak...).",
+    icon: <LockOutline className="h-6 w-6 p-0.5 text-tertiary" />,
+    config: <OIDCConfiguration disabled={disabled} updateConfig={updateConfig} />,
+    enabledConfigKey: "IS_OIDC_ENABLED",
   },
 });
