@@ -37,18 +37,18 @@ repository are upstream's and describe upstream's product.
 
 | Ref | What it is |
 | --- | --- |
-| `hobops/v<upstream>`, today `hobops/v1.5.1` | The work branch for one upstream release: the upstream tag plus the fork's commits. The newest one is the default branch. |
-| `v<upstream>`, today `v1.5.1` | The upstream release tag, pushed here unchanged. It is the base of the work branch. |
+| `hobops/v<upstream>`, today `hobops/v1.5.3` | The work branch for one upstream release: the upstream tag plus the fork's commits. The newest one is the default branch. |
+| `v<upstream>`, today `v1.5.3` | The upstream release tag, pushed here unchanged. It is the base of the work branch. |
 | `v<upstream>-hobops.N`, first `v1.4.3-hobops.1` | A fork release, cut from the work branch. Container images carry the same tag. |
 
 The fork's whole diff is always one command away:
 
 ```sh
-git diff --stat v1.5.1..hobops/v1.5.1
-git log --oneline v1.5.1..hobops/v1.5.1
+git diff --stat v1.5.3..hobops/v1.5.3
+git log --oneline v1.5.3..hobops/v1.5.3
 ```
 
-It is also at <https://github.com/HobOps/plane/compare/v1.5.1...hobops/v1.5.1>.
+It is also at <https://github.com/HobOps/plane/compare/v1.5.3...hobops/v1.5.3>.
 
 ### Branch protection
 
@@ -99,6 +99,9 @@ git -c merge.renameLimit=20000 cherry-pick -x v1.5.0..origin/hobops/v1.5.0
 This was first done in full for v1.5.0 (2026-11). A patch release is lighter: for v1.5.1 the fork's
 commits went over with `git rebase --onto v1.5.1 v1.5.0 bump/v1.5.1` (same result as the cherry-pick),
 and the only conflicts were upstream's workflows that the fork deletes (`git rm` them again).
+v1.5.3 (2026-12) went the same way and also brought a new workflow, `i18n-hardcoded-check`. The fork's
+Caddy change was dropped: upstream raised the static asset limit to 3000 requests per minute and made it
+configurable (`WEB_ASSET_RATE_LIMIT`, `ADMIN_ASSET_RATE_LIMIT`).
 What the v1.5.0 move taught:
 
 - **Give git a high rename limit.** Upstream moved `apps/web/core/` up into `apps/web/`. With
@@ -132,6 +135,7 @@ git grep -n "Fork (see FORK.md)"
 | `apps/api/plane/urls.py` | Mounts the fork's routes: the session API (`plane.ext.urls`) under `api/` and the public worklog API (`plane.ext.api.urls`) under `api/v1/`. | #2, #6 |
 | `apps/api/plane/bgtasks/issue_activities_task.py` | Worklog activity: handlers for created, updated and deleted entries, and their keys in the activity mapper. | #2 |
 | `apps/api/plane/app/views/issue/activity.py` | Hides worklog activity from project guests in the issue history. | #2 |
+| `apps/api/plane/api/views/issue.py`, `apps/api/plane/app/views/workspace/base.py`, `apps/api/plane/app/views/workspace/user.py` | The same rule in the v1 activity endpoints, the workspace user activity and its CSV export (`plane/ext/worklog_visibility.py`). | #19 |
 | `apps/api/pyproject.toml`, `apps/api/uv.lock` | Add `opentelemetry-instrumentation-asgi`, `-psycopg` and `-celery` (same release as upstream's `-django`) for the fork's traces and metrics, `plane/ext/otel.py`. After a merge conflict, keep upstream's versions and run `uv lock` again. | #14 |
 | `apps/api/migrations_lockfile.txt` | Lists the fork's app, `ext`, with its latest migration. `makemigrations` writes the file and upstream's check compares it with the migration graph. | #11 |
 | `apps/web/tsconfig.json` | The `@/plane-web/*` alias for the fork's frontend files in `apps/web/ce/`. | #2 |
@@ -166,6 +170,88 @@ Files that the fork adds are not upstream files and are not listed: this file, t
 page in `features/time-tracking/` and the `worklog.json` i18n files), the OpenID Connect provider and
 views (`oidc.py` under `apps/api/plane/authentication/`) and its admin page (`authentication/oidc/`,
 `oidc-config.tsx`), and tests.
+
+## Upstream fixes ahead of the release
+
+v1.5.3 was released on 2026-12-21, and upstream merged many security and permission fixes right after it.
+This branch carries the ones that bring no database migration, cherry-picked with `-x` from upstream's
+`preview`, plus the few small commits they need. They are the one exception to
+[policy](#policy) 1.
+
+- They are upstream's code. The files that only they change are not in the ledger.
+- **Drop them all on the next version bump**: start from the new tag and pick only the fork's own
+  commits, then check that the release has every pull request below.
+- `#10800` keeps the page `parent` field, which `preview` removed with a migration. The texts for Swedish,
+  a language that v1.5.3 does not have, are left out.
+
+| Upstream pull request | Title |
+| --- | --- |
+| [#10565](https://github.com/makeplane/plane/pull/10565) | [SECU-265] fix: cap image count, size and time in PDF export |
+| [#10560](https://github.com/makeplane/plane/pull/10560) | [SECU-325] fix: cap the date range of cycles and modules |
+| [#10564](https://github.com/makeplane/plane/pull/10564) | [SECU-311] fix: embed only inline raster images in exported PDFs |
+| [#10588](https://github.com/makeplane/plane/pull/10588) | [SECU-293] fix: record only validated fields for public intake activity |
+| [#10572](https://github.com/makeplane/plane/pull/10572) | [SECU-282] fix: throttle asset presign and duplicate per user |
+| [#10567](https://github.com/makeplane/plane/pull/10567) | [SECU-317] fix: close sockets that send a client BroadcastStateless message |
+| [#10575](https://github.com/makeplane/plane/pull/10575) | [SECU-310] fix: apply the restricted-guest rule to comment edit and delete |
+| [#10578](https://github.com/makeplane/plane/pull/10578) | [SECU-305] fix: only let a draft's creator delete it |
+| [#10582](https://github.com/makeplane/plane/pull/10582) | [SECU-301] fix: drop script-capable types from the attachment allow-list |
+| [#10583](https://github.com/makeplane/plane/pull/10583) | [SECU-266] fix: apply the restricted-guest rule when binding assets to issues |
+| [#10584](https://github.com/makeplane/plane/pull/10584) | [SECU-292] fix: limit space asset changes to the caller's own comment images |
+| [#10587](https://github.com/makeplane/plane/pull/10587) | [SECU-295] fix: keep triage work items out of the generic work item PATCH |
+| [#10591](https://github.com/makeplane/plane/pull/10591) | [SECU-313] fix: honour skip_activity only for description-only updates |
+| [#10592](https://github.com/makeplane/plane/pull/10592) | [SECU-314] fix: cap and de-duplicate bulk work item date updates |
+| [#10593](https://github.com/makeplane/plane/pull/10593) | [SECU-321] fix: ignore subscriber, mention and intake filters on the public board issue list |
+| [#10581](https://github.com/makeplane/plane/pull/10581) | [SECU-279] fix: bound password-reset mail, magic-code lockout and email-change guessing |
+| [#10579](https://github.com/makeplane/plane/pull/10579) | [SECU-258] fix: stop email-check and admin sign-in revealing which accounts exist |
+| [#10731](https://github.com/makeplane/plane/pull/10731) | [SECU-7] revert: allow anonymous anchor lookup for published boards |
+| [#10734](https://github.com/makeplane/plane/pull/10734) | [SECU-747] fix: limit analytics chart cycle and module lookups to the project |
+| [#10736](https://github.com/makeplane/plane/pull/10736) | [SECU-748] fix: link a duplicated page only to the project it was duplicated in |
+| [#10735](https://github.com/makeplane/plane/pull/10735) | [SECU-747] fix: only accept a replacement estimate point from the same estimate |
+| [#10720](https://github.com/makeplane/plane/pull/10720) | [SECU-734] fix: reset the workspace role when a project invite brings back a removed member |
+| [#10773](https://github.com/makeplane/plane/pull/10773) | [SECU-770] fix: validate route params in legacy redirect loaders |
+| [#10721](https://github.com/makeplane/plane/pull/10721) | [SECU-745] fix: count only visible work items in cycle and module totals for restricted guests |
+| [#10774](https://github.com/makeplane/plane/pull/10774) | [SECU-809] fix: v1 work item link create and update in an archived project follow the web app |
+| [#10775](https://github.com/makeplane/plane/pull/10775) | [SECU-807] fix: page duplicate, restore, edit and delete follow page access for page files |
+| [#10772](https://github.com/makeplane/plane/pull/10772) | [SECU-804] fix: keep the avatar text field server-side and use only internal avatars in emails |
+| [#10770](https://github.com/makeplane/plane/pull/10770) | [SECU-807] fix: check page access before serving page files from the project asset routes |
+| [#10771](https://github.com/makeplane/plane/pull/10771) | [SECU-805] fix: find the work item for v1 PATCH and PUT the same way the read does |
+| [#10136](https://github.com/makeplane/plane/pull/10136) | [INFRA-1240] fix(security): trust only private ranges in the AIO proxy |
+| [#10785](https://github.com/makeplane/plane/pull/10785) | [WEB-8401] fix: limit Space bulk bind to own comment images |
+| [#10787](https://github.com/makeplane/plane/pull/10787) | [SECU-791] fix: only accept a parent label from the same project |
+| [#10788](https://github.com/makeplane/plane/pull/10788) | [SECU-779] fix: global search lists only workspaces with an active membership |
+| [#10786](https://github.com/makeplane/plane/pull/10786) | [SECU-784] fix: apply the server CSV text rule to the analytics export |
+| [#10789](https://github.com/makeplane/plane/pull/10789) | [SECU-790] fix: apply the restricted guest rule to the deleted work items list |
+| [#10790](https://github.com/makeplane/plane/pull/10790) | [SECU-797] fix: board writes need a work item the board shows |
+| [#10791](https://github.com/makeplane/plane/pull/10791) | [SECU-800] fix: encode public board path segments and check route ids |
+| [#10793](https://github.com/makeplane/plane/pull/10793) | [SECU-772] fix: trust only private ranges in the bundled proxy by default |
+| [#10795](https://github.com/makeplane/plane/pull/10795) | [SECU-768] fix: apply the PDF export image limits to every image |
+| [#10797](https://github.com/makeplane/plane/pull/10797) | [SECU-753] fix: validate email and separate counters for magic codes |
+| [#10798](https://github.com/makeplane/plane/pull/10798) | [SECU-765] fix: keep a project's auto-close state inside the project |
+| [#10801](https://github.com/makeplane/plane/pull/10801) | [SECU-766] fix: keep limiting queued messages after a live socket signs in |
+| [#10802](https://github.com/makeplane/plane/pull/10802) | [SECU-757] fix: check display names for URLs |
+| [#10803](https://github.com/makeplane/plane/pull/10803) | [SECU-782] fix: set webhook audit fields on the server only |
+| [#10804](https://github.com/makeplane/plane/pull/10804) | [SECU-763] fix: limit link edits per user and bound the link crawl |
+| [#10805](https://github.com/makeplane/plane/pull/10805) | [SECU-764] fix: export each selected project once and limit exports |
+| [#10806](https://github.com/makeplane/plane/pull/10806) | [SECU-761] fix: throttle uploads and clear unconfirmed files |
+| [#10809](https://github.com/makeplane/plane/pull/10809) | [SECU-778] fix: delete and restore editor files only for own edits |
+| [#10834](https://github.com/makeplane/plane/pull/10834) | [SECU-755] fix: purge keeps active sub-work items of a deleted parent |
+| [#10841](https://github.com/makeplane/plane/pull/10841) | [SECU-753] fix: count one IPv6 network as one client in API limits |
+| [#10810](https://github.com/makeplane/plane/pull/10810) | [SECU-777] fix: count email change attempts per account |
+| [#10792](https://github.com/makeplane/plane/pull/10792) | [SECU-783] fix: limit estimate writes to project admins |
+| [#10808](https://github.com/makeplane/plane/pull/10808) | [SECU-760] fix: render links with the editor's own target, rel and class |
+| [#10837](https://github.com/makeplane/plane/pull/10837) | [SECU-776] fix: require a verified email to add an instance admin |
+| [#10827](https://github.com/makeplane/plane/pull/10827) | [SECU-785] fix: limit how many columns and rows a table cell can span |
+| [#8055](https://github.com/makeplane/plane/pull/8055) | fix: restore issue deletion webhook notifications |
+| [#10796](https://github.com/makeplane/plane/pull/10796) | [SECU-755] fix: non-admin deletes keep other people's sub-work items |
+| [#10208](https://github.com/makeplane/plane/pull/10208) | fix(api): scope comment external_id check to the work item |
+| [#10395](https://github.com/makeplane/plane/pull/10395) | fix(api): reject a PATCH that gives a row another row's external id and source |
+| [#10807](https://github.com/makeplane/plane/pull/10807) | [SECU-789] fix: only the uploader or an admin confirms an attachment |
+| [#10800](https://github.com/makeplane/plane/pull/10800) | [SECU-795] fix: apply page lock and archive to every page edit |
+| [#10817](https://github.com/makeplane/plane/pull/10817) | [SECU-767] fix: close open page connections when page access ends |
+| [#10839](https://github.com/makeplane/plane/pull/10839) | [SECU-801] fix: limit wrong passwords per account on new browsers |
+| [#10799](https://github.com/makeplane/plane/pull/10799) | [SECU-758] fix: limit invite requests and keep active members' roles |
+| [#10844](https://github.com/makeplane/plane/pull/10844) | [SECU-782] fix: set audit fields on the server only on every endpoint |
+| [#10833](https://github.com/makeplane/plane/pull/10833) | [SECU-812] chore: update axios to 1.22.0 |
 
 ## Code ported from Hangar
 
@@ -250,7 +336,8 @@ OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 OTEL_PYTHON_DJANGO_EXCLUDED_URLS=^https?://[^/]+/$
 ```
 
-The excluded URL is the readiness probe (`GET /` every 10 seconds). This is separate from upstream's
+The excluded URL is the readiness probe (`GET /` every 10 seconds). `/auth/` URLs are recorded without
+their query and tokens. This is separate from upstream's
 instance telemetry (`OTLP_ENDPOINT`, to telemetry.plane.so), which builds its own providers.
 
 ## OpenID Connect login
@@ -264,7 +351,9 @@ provider per instance (HobOps and DAE use Authentik). It follows the Gitea provi
 - Authorization code flow with PKCE (S256), a confidential client and upstream's one-time `state`. The
   user comes from the userinfo endpoint, called with the access token obtained over TLS from the token
   endpoint, so the id_token signature is not needed (OpenID Connect Core 3.1.3.7).
-- The account is keyed on `sub`. The email must come with `email_verified: true` unless
+- The account is keyed on `sub`: a changed email at the provider does not move the login to another
+  Plane account, and an account linked to one identity refuses another. The email links the first login
+  only. It must come with `email_verified: true` unless
   `OIDC_REQUIRE_VERIFIED_EMAIL` is `0`. Only switch that off for a provider whose emails you trust: the
   login takes over the Plane account with the same email.
 - One redirect URI for the app and the space app, `https://<host>/auth/oidc/callback/`. As with
