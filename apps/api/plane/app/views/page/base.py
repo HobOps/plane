@@ -47,6 +47,7 @@ from plane.db.models import (
     UserRecentVisit,
 )
 from plane.utils.error_codes import ERROR_CODES
+from plane.utils.live_access import refresh_live_page_access
 from plane.utils.order_queryset import PAGE_ORDER_BY_ALLOWLIST, sanitize_order_by
 
 # Local imports
@@ -179,6 +180,15 @@ class PageViewSet(BaseViewSet):
             if page.is_locked:
                 return Response({"error": "Page is locked"}, status=status.HTTP_400_BAD_REQUEST)
 
+            if page.archived_at:
+                return Response(
+                    {
+                        "error_code": ERROR_CODES["PAGE_ARCHIVED"],
+                        "error_message": "PAGE_ARCHIVED",
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
             parent = request.data.get("parent", None)
             if parent:
                 _ = Page.objects.get(
@@ -275,6 +285,7 @@ class PageViewSet(BaseViewSet):
 
         page.is_locked = True
         page.save()
+        refresh_live_page_access(page_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     def unlock(self, request, slug, project_id, page_id):
@@ -287,6 +298,7 @@ class PageViewSet(BaseViewSet):
 
         page.is_locked = False
         page.save()
+        refresh_live_page_access(page_id)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -355,6 +367,7 @@ class PageViewSet(BaseViewSet):
         ).delete()
 
         unarchive_archive_page_and_descendants(page_id, datetime.now())
+        refresh_live_page_access(page_id)
 
         return Response({"archived_at": str(datetime.now())}, status=status.HTTP_200_OK)
 
@@ -384,6 +397,7 @@ class PageViewSet(BaseViewSet):
             page.save(update_fields=["parent"])
 
         unarchive_archive_page_and_descendants(page_id, None)
+        refresh_live_page_access(page_id)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
