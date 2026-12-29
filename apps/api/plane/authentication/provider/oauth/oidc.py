@@ -12,9 +12,9 @@ needed for identity (OpenID Connect Core 3.1.3.7 allows TLS validation in place 
 signature check in this case).
 
 The account is keyed on ``sub``: once linked, a changed email at the provider does not move
-the login to another Plane account. The email only links the first login. It must be marked verified by the provider unless
-``OIDC_REQUIRE_VERIFIED_EMAIL`` is "0": an unverified email could otherwise take over the
-Plane account that already uses it.
+the login to another Plane account. The email only links the first login. It must be marked
+verified by the provider unless ``OIDC_REQUIRE_VERIFIED_EMAIL`` is "0": an unverified email
+could otherwise take over the Plane account that already uses it.
 """
 
 import base64
