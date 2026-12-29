@@ -210,6 +210,36 @@ class TestGuestWorklogActivityConfidentiality:
             assert str(comment.id) in returned_ids
 
     @pytest.mark.django_db
+    @pytest.mark.parametrize("role, sees_worklogs", [(5, False), (15, True)])
+    def test_other_activity_endpoints_follow_the_same_rule(
+        self, workspace, project, issue, create_user, role, sees_worklogs
+    ):
+        client, user = make_role_client(workspace, project, role=role)
+        Issue.objects.filter(pk=issue.pk).update(created_by=user)
+        rows = {
+            field: IssueActivity.objects.create(
+                issue=issue, project=project, workspace=workspace, actor=create_user, field=field, verb="updated"
+            )
+            for field in ("worklog", "priority")
+        }
+        # A row without a field, like the creation of the work item, is never hidden
+        rows[None] = IssueActivity.objects.create(
+            issue=issue, project=project, workspace=workspace, actor=create_user, verb="created"
+        )
+        v1 = f"/api/v1/workspaces/{workspace.slug}/projects/{project.id}/issues/{issue.id}/activities/"
+
+        for url in (v1, f"/api/workspaces/{workspace.slug}/user-activity/{create_user.id}/"):
+            response = client.get(url)
+            assert response.status_code == status.HTTP_200_OK
+            ids = {str(item["id"]) for item in response.data["results"]}
+            assert str(rows["priority"].id) in ids
+            assert str(rows[None].id) in ids
+            assert (str(rows["worklog"].id) in ids) is sees_worklogs
+
+        detail = client.get(f"{v1}{rows['worklog'].id}/")
+        assert detail.status_code == (status.HTTP_200_OK if sees_worklogs else status.HTTP_404_NOT_FOUND)
+
+    @pytest.mark.django_db
     def test_workspace_admin_with_guest_project_role_sees_worklog_activity(self, workspace, project, issue):
         client, user = make_role_client(workspace, project, role=5, workspace_role=20)
         # A project guest only sees others' work items with guest_view_all_features,

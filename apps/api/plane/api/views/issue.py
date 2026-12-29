@@ -93,6 +93,7 @@ from plane.utils.order_queryset import (
 )
 from plane.bgtasks.storage_metadata_task import get_asset_object_metadata
 from .base import BaseAPIView
+from plane.ext.worklog_visibility import hide_worklogs_from_guests
 from plane.utils.host import base_host
 from plane.utils.issue_delete import delete_issue
 from plane.utils.serializers import writable_data
@@ -1913,6 +1914,8 @@ class IssueActivityListAPIEndpoint(BaseAPIView):
         ).order_by(
             sanitize_order_by(request.GET.get("order_by", "created_at"), ACTIVITY_ORDER_BY_ALLOWLIST, "created_at")
         )
+        # Fork (see FORK.md): worklog rows are confidential for project guests.
+        issue_activities = hide_worklogs_from_guests(issue_activities, request.user)
 
         return self.paginate(
             request=request,
@@ -1964,8 +1967,9 @@ class IssueActivityDetailAPIEndpoint(BaseAPIView):
         if guest_cannot_view_issue(request.user.id, issue, slug):
             raise Issue.DoesNotExist()
 
+        # Fork (see FORK.md): worklog rows are confidential for project guests.
         issue_activity = (
-            (
+            hide_worklogs_from_guests(
                 IssueActivity.objects.filter(issue_id=issue_id, workspace__slug=slug, project_id=project_id, id=pk)
                 .filter(
                     ~Q(field__in=["comment", "vote", "reaction", "draft"]),
@@ -1973,7 +1977,8 @@ class IssueActivityDetailAPIEndpoint(BaseAPIView):
                     project__project_projectmember__is_active=True,
                 )
                 .filter(project__archived_at__isnull=True)
-                .select_related("actor", "workspace", "issue", "project")
+                .select_related("actor", "workspace", "issue", "project"),
+                request.user,
             )
             .order_by(
                 sanitize_order_by(request.GET.get("order_by", "created_at"), ACTIVITY_ORDER_BY_ALLOWLIST, "created_at")

@@ -11,7 +11,8 @@ token obtained over TLS straight from the token endpoint, so the id_token is sto
 needed for identity (OpenID Connect Core 3.1.3.7 allows TLS validation in place of the
 signature check in this case).
 
-The account is keyed on ``sub``. The email must be marked verified by the provider unless
+The account is keyed on ``sub``: once linked, a changed email at the provider does not move
+the login to another Plane account. The email only links the first login. It must be marked verified by the provider unless
 ``OIDC_REQUIRE_VERIFIED_EMAIL`` is "0": an unverified email could otherwise take over the
 Plane account that already uses it.
 """
@@ -32,6 +33,7 @@ from plane.authentication.adapter.error import (
     AuthenticationException,
 )
 from plane.authentication.adapter.oauth import OauthAdapter
+from plane.db.models import Account
 from plane.license.utils.instance_value import get_configuration_value
 
 DISCOVERY_CACHE_SECONDS = 3600
@@ -188,6 +190,14 @@ class OIDCOAuthProvider(OauthAdapter):
             raise _error("OIDC_OAUTH_PROVIDER_ERROR")
         if self.require_verified_email and not is_verified(info.get("email_verified")):
             raise _error("OAUTH_PROVIDER_UNVERIFIED_EMAIL")
+
+        # The sub is the identity; the email only links a Plane account on the first login.
+        linked = Account.objects.filter(provider=self.provider, provider_account_id=sub).select_related("user").first()
+        if linked:
+            email = linked.user.email
+        elif Account.objects.filter(provider=self.provider, user__email=email).exists():
+            # The Plane account with this email already belongs to another identity.
+            raise _error("OIDC_OAUTH_PROVIDER_ERROR")
 
         first_name = info.get("given_name") or ""
         last_name = info.get("family_name") or ""
