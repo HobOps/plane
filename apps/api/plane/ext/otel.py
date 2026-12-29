@@ -85,7 +85,7 @@ def setup(process_role):
     if process_role == "api":
         from opentelemetry.instrumentation.django import DjangoInstrumentor
 
-        DjangoInstrumentor().instrument()
+        DjangoInstrumentor().instrument(request_hook=_redact_auth_url)
     elif process_role == "worker":
         from opentelemetry.instrumentation.celery import CeleryInstrumentor
 
@@ -94,6 +94,15 @@ def setup(process_role):
     _configured = True
     logger.info("OpenTelemetry export on for %s-%s", base, process_role)
     return True
+
+
+def _redact_auth_url(span, request):
+    """Keep OAuth codes and password reset tokens, which travel in /auth/ URLs, out of the traces."""
+    if not span or not span.is_recording() or not request.path.startswith("/auth/"):
+        return
+    path = "/".join(request.path.split("/")[:3]) + "/..."
+    span.set_attribute("http.target", path)
+    span.set_attribute("http.url", f"{request.scheme}://redacted{path}")
 
 
 def setup_for_process():

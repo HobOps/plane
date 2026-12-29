@@ -139,6 +139,33 @@ class TestOIDCLogin:
         assert sent["code"] == "the-code" and sent["code_verifier"] == verifier
         assert oidc.PKCE_SESSION_KEY not in client.session
 
+    def _login(self, userinfo):
+        client = Client(HTTP_USER_AGENT="pytest")
+        _initiate(client)
+        get_patch, adapter_get, adapter_post, _ = _http(userinfo=userinfo)
+        with get_patch, adapter_get, adapter_post:
+            response = client.get(reverse("oidc-callback"), {"code": "c", "state": client.session["state"]})
+        return client, response
+
+    def test_changed_email_keeps_the_linked_account(self, oidc_env, instance):
+        self._login(USERINFO)
+        ana = User.objects.get(email="ana@example.com")
+        victim = User.objects.create(email="victim@example.com", username="victim")
+
+        client, response = self._login({**USERINFO, "email": "victim@example.com"})
+
+        assert _error_code(response) is None
+        assert client.session["_auth_user_id"] == str(ana.id)
+        assert not Account.objects.filter(user=victim).exists()
+
+    def test_email_linked_to_another_identity_is_rejected(self, oidc_env, instance):
+        self._login(USERINFO)
+
+        client, response = self._login({**USERINFO, "sub": "someone-else"})
+
+        assert _error_code(response) == str(AUTHENTICATION_ERROR_CODES["OIDC_OAUTH_PROVIDER_ERROR"])
+        assert "_auth_user_id" not in client.session
+
     def test_unverified_email_is_rejected(self, oidc_env, instance):
         client = Client(HTTP_USER_AGENT="pytest")
         _initiate(client)

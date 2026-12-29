@@ -53,6 +53,7 @@ from plane.db.models import (
     WorkspaceMember,
     WorkspaceUserProperties,
 )
+from plane.ext.worklog_visibility import hide_worklogs_from_guests
 from plane.utils.grouper import (
     issue_group_values,
     issue_on_results,
@@ -421,6 +422,9 @@ class WorkspaceUserActivityEndpoint(BaseAPIView):
             project__archived_at__isnull=True,
             actor=user_id,
         ).select_related("actor", "workspace", "issue", "project")
+
+        # Fork (see FORK.md): worklog rows are confidential for project guests.
+        queryset = hide_worklogs_from_guests(queryset, request.user)
 
         if projects:
             queryset = queryset.filter(project__in=projects)

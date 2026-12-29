@@ -93,7 +93,8 @@ class IssueWorkLogsEndpoint(BaseAPIView):
             project_id=str(project_id),
             current_instance=None,
             epoch=int(timezone.now().timestamp()),
-            notification=True,
+            # No notifications: they would show the durations to subscribed guests
+            notification=False,
             origin=base_host(request=request, is_app=True),
         )
         return Response(IssueWorkLogSerializer(worklog).data, status=status.HTTP_201_CREATED)
@@ -126,7 +127,8 @@ class IssueWorkLogDetailEndpoint(BaseAPIView):
             project_id=str(project_id),
             current_instance=current_instance,
             epoch=int(timezone.now().timestamp()),
-            notification=True,
+            # No notifications: they would show the durations to subscribed guests
+            notification=False,
             origin=base_host(request=request, is_app=True),
         )
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -151,7 +153,8 @@ class IssueWorkLogDetailEndpoint(BaseAPIView):
             project_id=str(project_id),
             current_instance=None,
             epoch=int(timezone.now().timestamp()),
-            notification=True,
+            # No notifications: they would show the durations to subscribed guests
+            notification=False,
             origin=base_host(request=request, is_app=True),
         )
         return Response(status=status.HTTP_204_NO_CONTENT)

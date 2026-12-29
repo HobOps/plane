@@ -44,6 +44,7 @@ from plane.db.models import (
     Profile,
 )
 from plane.app.permissions import ROLE, allow_permission
+from plane.ext.worklog_visibility import hide_worklogs_from_guests
 from plane.utils.constants import RESTRICTED_WORKSPACE_SLUGS
 from plane.license.utils.instance_value import get_configuration_value
 from plane.bgtasks.workspace_seed_task import workspace_seed
@@ -354,7 +355,8 @@ class ExportWorkspaceUserActivityEndpoint(BaseAPIView):
         if not request.data.get("date"):
             return Response({"error": "Date is required"}, status=status.HTTP_400_BAD_REQUEST)
 
-        user_activities = IssueActivity.objects.filter(
+        # Fork (see FORK.md): worklog rows are confidential for project guests.
+        user_activities = hide_worklogs_from_guests(IssueActivity.objects, request.user).filter(
             ~Q(field__in=["comment", "vote", "reaction", "draft"]),
             _visible_issues_q(request.user, prefix="issue__"),
             workspace__slug=slug,
